@@ -10,17 +10,17 @@ import sys
 import urllib.parse
 
 VIEWER_DIR = os.path.dirname(os.path.abspath(__file__))
-WORKSPACE_ROOT = os.path.abspath(os.path.join(VIEWER_DIR, ".."))
-DEFAULT_FILE = "md-viewer/summary.md"
+WORKSPACE_ROOT = os.path.abspath(os.environ.get("WORKSPACE_ROOT", VIEWER_DIR))
+DEFAULT_FILE = "summary.md" if os.path.isfile(os.path.join(WORKSPACE_ROOT, "summary.md")) else "README.md"
 
 
 def list_markdown_files():
     """Return sorted relative paths of .md files inside WORKSPACE_ROOT."""
     md_files = []
     for root, dirs, files in os.walk(WORKSPACE_ROOT):
-        dirs[:] = [d for d in dirs if not d.startswith(".")]
+        dirs[:] = [d for d in dirs if not d.startswith(".") and d not in ("node_modules", "__pycache__")]
         for name in files:
-            if name.lower().endswith(".md"):
+            if name.lower().endswith((".md", ".markdown")):
                 full_path = os.path.join(root, name)
                 rel_path = os.path.relpath(full_path, WORKSPACE_ROOT)
                 md_files.append(rel_path.replace(os.sep, "/"))
@@ -30,10 +30,11 @@ def list_markdown_files():
 
 def resolve_safe_md_path(rel_path):
     """Resolve a workspace-relative .md path safely, preventing traversal."""
-    candidate = os.path.abspath(os.path.join(WORKSPACE_ROOT, rel_path))
-    if not candidate.startswith(WORKSPACE_ROOT + os.sep):
+    cleaned = rel_path.lstrip("/\\")
+    candidate = os.path.abspath(os.path.join(WORKSPACE_ROOT, cleaned))
+    if not (candidate == WORKSPACE_ROOT or candidate.startswith(WORKSPACE_ROOT + os.sep)):
         return None
-    if not os.path.isfile(candidate) or not candidate.lower().endswith(".md"):
+    if not os.path.isfile(candidate) or not candidate.lower().endswith((".md", ".markdown")):
         return None
     return candidate
 
@@ -102,11 +103,13 @@ SHELL_TOKEN_RE = re.compile(
 
 def highlight_code(code, lang):
     """Tokenize code into HTML spans for syntax coloring."""
-    normalized = (lang or "").lower()
-    if normalized in ("bash", "sh", "shell"):
+    normalized = (lang or "").lower().strip()
+    if normalized in ("bash", "sh", "shell", "zsh"):
         pattern = SHELL_TOKEN_RE
-    else:
+    elif normalized in ("cpp", "c++", "c", "h", "hpp", "cc", "cxx"):
         pattern = CPP_TOKEN_RE
+    else:
+        return html.escape(code)
 
     parts = []
     pos = 0

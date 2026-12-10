@@ -6,7 +6,7 @@ A minimal, zero-dependency local web application written in Python 3 for reading
 
 - **Markdown Rendering**: Converts headings, paragraphs, lists, blockquotes, horizontal rules, tables, inline code, links, emphasis, and fenced code blocks into styled HTML using only the Python standard library.
 - **Syntax Coloring**: Highlights C/C++ and shell/bash fenced code blocks with distinct token colors for keywords, types, function names, strings, comments, preprocessor directives, and numbers.
-- **Workspace Discovery**: Automatically lists `.md` files found inside the parent workspace in the top navigation bar.
+- **Workspace Discovery**: Automatically lists `.md` files found inside the workspace in the top navigation bar.
 - **Client-Side File Upload**: Accepts `.md` and `.markdown` files (up to 2 MB) via drag-and-drop or file picker in the right panel and renders them through the server without saving files to disk.
 - **Reader Configuration**: Provides a collapsible left sidebar with persistent (`localStorage`) settings for:
   - Text Size (`Small`, `Medium`, `Large`, `XL`)
@@ -27,7 +27,7 @@ A minimal, zero-dependency local web application written in Python 3 for reading
 ## Project Structure
 
 ```text
-md-viewer/
+renderMdApp/
 ├── README.md     Project documentation
 ├── server.py     HTTP server, Markdown parser, syntax tokenizer, and HTML template
 ├── style.css     Light/dark theme variables, layout, typography, and token colors
@@ -36,18 +36,19 @@ md-viewer/
 
 ## How to Run
 
-Start the server from the workspace root:
+Start the server directly from the `renderMdApp` directory:
 
 ```bash
-python3 md-viewer/server.py
+cd /mnt/d/renderMdApp
+python3 server.py
 ```
 
-By default, the server binds to `127.0.0.1` on port `8000` and opens `md-viewer/summary.md`.
+By default, the server binds to `127.0.0.1` on port `8000` and opens `summary.md`.
 
-You can optionally specify a custom port and default workspace-relative `.md` file:
+You can optionally specify a custom port and default relative `.md` file:
 
 ```bash
-python3 md-viewer/server.py 8080 subject.md
+python3 server.py 8080 README.md
 ```
 
 Then open your browser to:
@@ -58,7 +59,7 @@ http://127.0.0.1:8000/
 
 ## How to Use
 
-1. **Switch Workspace Files**: Click any `.md` filename in the top navigation bar (or visit `http://127.0.0.1:8000/?file=md-viewer/README.md`).
+1. **Switch Workspace Files**: Click any `.md` filename in the top navigation bar (or visit `http://127.0.0.1:8000/?file=README.md`).
 2. **Upload a Local File**: Drag and drop a `.md` or `.markdown` file into the **Upload .md** panel on the right, or click **Choose file**.
 3. **Customize Display**: Use the **Config** sidebar on the left to adjust text size, reading width, font family, line spacing, and code line wrapping. Click **Reset** to restore defaults.
 4. **Navigate Sections**: Click any heading under **Outline** in the left sidebar to jump directly to that section.
@@ -70,7 +71,7 @@ http://127.0.0.1:8000/
 
 | Method | Path | Description |
 | :--- | :--- | :--- |
-| `GET` | `/` | Renders the default Markdown file (`md-viewer/summary.md`). |
+| `GET` | `/` | Renders the default Markdown file (`summary.md`). |
 | `GET` | `/?file=<path>` | Renders a workspace-relative `.md` file (path traversal is blocked). |
 | `GET` | `/style.css` | Serves the stylesheet. |
 | `POST` | `/render` | Accepts JSON `{"filename": "...", "content": "..."}` (max 2 MB) and returns rendered `bodyHtml` and `tocHtml`. |
