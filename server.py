@@ -11,7 +11,6 @@ import urllib.parse
 
 VIEWER_DIR = os.path.dirname(os.path.abspath(__file__))
 WORKSPACE_ROOT = os.path.abspath(os.environ.get("WORKSPACE_ROOT", VIEWER_DIR))
-DEFAULT_FILE = "summary.md" if os.path.isfile(os.path.join(WORKSPACE_ROOT, "summary.md")) else "README.md"
 
 
 def list_markdown_files():
@@ -28,8 +27,22 @@ def list_markdown_files():
     return md_files
 
 
+def get_default_file():
+    if os.path.isfile(os.path.join(WORKSPACE_ROOT, "summary.md")):
+        return "summary.md"
+    if os.path.isfile(os.path.join(WORKSPACE_ROOT, "README.md")):
+        return "README.md"
+    files = list_markdown_files()
+    return files[0] if files else ""
+
+
+DEFAULT_FILE = get_default_file()
+
+
 def resolve_safe_md_path(rel_path):
     """Resolve a workspace-relative .md path safely, preventing traversal."""
+    if not rel_path:
+        return None
     cleaned = rel_path.lstrip("/\\")
     candidate = os.path.abspath(os.path.join(WORKSPACE_ROOT, cleaned))
     if not (candidate == WORKSPACE_ROOT or candidate.startswith(WORKSPACE_ROOT + os.sep)):
@@ -286,16 +299,26 @@ def build_toc_html(toc):
 
 
 def render_page(rel_path):
-    """Render the requested Markdown file into a styled HTML document."""
-    full_path = resolve_safe_md_path(rel_path)
-    if full_path is None:
+    """Render the requested Markdown file into a styled HTML document.
+
+    If no file is requested, the default file is looked up dynamically so
+    files added later are picked up without restarting the server.
+    If no .md file exists at all, a home page is rendered instead of
+    raising a 404.
+    """
+    if not rel_path:
+        rel_path = get_default_file()
+    full_path = resolve_safe_md_path(rel_path) if rel_path else None
+    if rel_path and full_path is None:
         return None
 
-    with open(full_path, "r", encoding="utf-8") as f:
-        raw_md = f.read()
-
     toc = []
-    body_html = markdown_to_html(raw_md, toc=toc)
+    if full_path is not None:
+        with open(full_path, "r", encoding="utf-8") as f:
+            raw_md = f.read()
+        body_html = markdown_to_html(raw_md, toc=toc)
+    else:
+        body_html = '<p class="no-file">No Markdown file found. Add a <code>.md</code> file to the workspace and reload.</p>'
 
     nav_links = []
     for item in list_markdown_files():
@@ -308,7 +331,7 @@ def render_page(rel_path):
 
     toc_html = build_toc_html(toc)
 
-    title = html.escape(os.path.basename(rel_path))
+    title = html.escape(os.path.basename(rel_path)) if rel_path else "MD Viewer"
     nav_html = "\n".join(nav_links)
 
     return f"""<!DOCTYPE html>
@@ -441,7 +464,7 @@ def render_page(rel_path):
         <input id="md-file-input" type="file" accept=".md,.markdown,text/markdown,text/plain" hidden>
       </div>
       <div class="upload-status" id="upload-status">
-        Viewing workspace file: <strong>{html.escape(os.path.basename(rel_path))}</strong>
+        Viewing workspace file: <strong>{html.escape(os.path.basename(rel_path)) if rel_path else "none"}</strong>
       </div>
     </aside>
   </div>
@@ -718,7 +741,16 @@ class MarkdownHandler(http.server.BaseHTTPRequestHandler):
             return
 
         params = urllib.parse.parse_qs(parsed.query)
-        rel_path = params.get("file", [self.default_rel_path])[0]
+        if "file" in params:
+            rel_path = params["file"][0]
+        else:
+            rel_path = self.default_rel_path
+            if rel_path and not os.path.isfile(
+                os.path.join(WORKSPACE_ROOT, rel_path)
+            ):
+                # The configured default is missing; fall back to a
+                # dynamic lookup so later-added files are picked up.
+                rel_path = get_default_file()
         page = render_page(rel_path)
         if page is None:
             self.send_error(404, "Markdown file not found")
